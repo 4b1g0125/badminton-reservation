@@ -11,6 +11,7 @@ private:
     std::vector<std::shared_ptr<Court>> courts;
     std::vector<std::shared_ptr<User>> users;
     std::vector<Reservation> bookings;
+    std::vector<Purchase> purchases;
     
     // Seeding & Date Helpers
     std::string getRelativeDateStr(int offsetDays) const;
@@ -20,12 +21,14 @@ private:
     const std::string USERS_FILE = "users.txt";
     const std::string COURTS_FILE = "courts.txt";
     const std::string RESERVATIONS_FILE = "reservations.txt";
+    const std::string PURCHASES_FILE = "purchases.txt";
 
     // Internal Helpers
     void ensureFilesExist();
     void loadUsers();
     void loadCourts();
     void loadReservations();
+    void loadPurchases();
 
 public:
     SystemEngine();
@@ -39,6 +42,7 @@ public:
     void saveUsers();
     void saveCourts();
     void saveReservations();
+    void savePurchases();
 
     // User Operations
     std::shared_ptr<User> login(const std::string& username, const std::string& password);
@@ -57,6 +61,11 @@ public:
     
     std::vector<Reservation> getBookingsByCustomer(const std::string& username) const;
     std::vector<Reservation> getAllBookings() const { return bookings; }
+
+    // Purchase Logic
+    bool makePurchase(const std::string& username, int itemChoice, int quantity, double& outTotalPrice);
+    std::vector<Purchase> getPurchasesByCustomer(const std::string& username) const;
+    std::vector<Purchase> getAllPurchases() const { return purchases; }
     
     // Utility helpers
     bool isWeekend(const std::string& dateStr) const;
@@ -65,7 +74,7 @@ public:
     std::string getTodayDateStr() const;
 
     // Admin Reports & Statistics
-    void getStatistics(double& outTotalRevenue, int& outActiveBookingsCount, int& outCancelledCount, std::vector<std::pair<std::string, int>>& courtUtil) const;
+    void getStatistics(double& outTotalRevenue, double& outBallRevenue, int& outActiveBookingsCount, int& outCancelledCount, std::vector<std::pair<std::string, int>>& courtUtil, std::vector<std::pair<std::string, int>>& ballSales) const;
 };
 
 #endif // SYSTEM_ENGINE_H

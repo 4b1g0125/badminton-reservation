@@ -21,6 +21,7 @@ SystemEngine::SystemEngine() {
     loadUsers();
     loadCourts();
     loadReservations();
+    loadPurchases();
     initDefaultData();
 }
 
@@ -29,6 +30,7 @@ void SystemEngine::ensureFilesExist() {
     std::ofstream f1(USERS_FILE, std::ios::app);
     std::ofstream f2(COURTS_FILE, std::ios::app);
     std::ofstream f3(RESERVATIONS_FILE, std::ios::app);
+    std::ofstream f4(PURCHASES_FILE, std::ios::app);
 }
 
 void SystemEngine::initDefaultData() {
@@ -212,6 +214,59 @@ void SystemEngine::saveReservations() {
     }
 }
 
+void SystemEngine::loadPurchases() {
+    purchases.clear();
+    std::ifstream file(PURCHASES_FILE);
+    if (!file.is_open()) return;
+
+    std::string line;
+    while (std::getline(file, line)) {
+        line = trim(line);
+        if (line.empty()) continue;
+
+        std::stringstream ss(line);
+        Purchase p;
+        std::string qtyStr, unitPriceStr, totalPriceStr;
+
+        if (std::getline(ss, p.id, ':') &&
+            std::getline(ss, p.username, ':') &&
+            std::getline(ss, p.itemName, ':') &&
+            std::getline(ss, qtyStr, ':') &&
+            std::getline(ss, unitPriceStr, ':') &&
+            std::getline(ss, totalPriceStr, ':') &&
+            std::getline(ss, p.date, ':') &&
+            std::getline(ss, p.createdAt, ':')) {
+
+            p.id = trim(p.id);
+            p.username = trim(p.username);
+            p.itemName = trim(p.itemName);
+            p.quantity = std::stoi(trim(qtyStr));
+            p.unitPrice = std::stod(trim(unitPriceStr));
+            p.totalPrice = std::stod(trim(totalPriceStr));
+            p.date = trim(p.date);
+            p.createdAt = trim(p.createdAt);
+
+            purchases.push_back(p);
+        }
+    }
+}
+
+void SystemEngine::savePurchases() {
+    std::ofstream file(PURCHASES_FILE);
+    if (!file.is_open()) return;
+
+    for (const auto& p : purchases) {
+        file << p.id << ":"
+             << p.username << ":"
+             << p.itemName << ":"
+             << p.quantity << ":"
+             << p.unitPrice << ":"
+             << p.totalPrice << ":"
+             << p.date << ":"
+             << p.createdAt << "\n";
+    }
+}
+
 // --- User Authorization ---
 
 std::shared_ptr<User> SystemEngine::login(const std::string& username, const std::string& password) {
@@ -361,6 +416,61 @@ std::vector<Reservation> SystemEngine::getBookingsByCustomer(const std::string& 
     return result;
 }
 
+bool SystemEngine::makePurchase(const std::string& username, int itemChoice, int quantity, double& outTotalPrice) {
+    if (quantity <= 0) return false;
+
+    std::string itemName;
+    double unitPrice = 0.0;
+
+    if (itemChoice == 1) {
+        itemName = "標準練習尼龍球 (Standard Nylon)";
+        unitPrice = 40.0;
+    } else if (itemChoice == 2) {
+        itemName = "訓練級鴨毛球 (Training Feather)";
+        unitPrice = 60.0;
+    } else if (itemChoice == 3) {
+        itemName = "比賽級鵝毛球 (Premium Goose Feather)";
+        unitPrice = 80.0;
+    } else {
+        return false;
+    }
+
+    double totalPrice = unitPrice * quantity;
+    outTotalPrice = totalPrice;
+
+    std::time_t t = std::time(nullptr);
+    std::stringstream ssId;
+    ssId << "PUR-" << (t % 100000) << "-" << quantity;
+
+    char timestampBuf[80];
+    std::tm* now = std::localtime(&t);
+    std::strftime(timestampBuf, sizeof(timestampBuf), "%Y-%m-%d %H:%M:%S", now);
+
+    Purchase p;
+    p.id = ssId.str();
+    p.username = username;
+    p.itemName = itemName;
+    p.quantity = quantity;
+    p.unitPrice = unitPrice;
+    p.totalPrice = totalPrice;
+    p.date = getTodayDateStr();
+    p.createdAt = std::string(timestampBuf);
+
+    purchases.push_back(p);
+    savePurchases();
+    return true;
+}
+
+std::vector<Purchase> SystemEngine::getPurchasesByCustomer(const std::string& username) const {
+    std::vector<Purchase> result;
+    for (const auto& p : purchases) {
+        if (p.username == username) {
+            result.push_back(p);
+        }
+    }
+    return result;
+}
+
 // --- Date and String Utilities ---
 
 bool SystemEngine::isWeekend(const std::string& dateStr) const {
@@ -432,11 +542,13 @@ std::string SystemEngine::getTodayDateStr() const {
 
 // --- Admin Analytics Reports ---
 
-void SystemEngine::getStatistics(double& outTotalRevenue, int& outActiveBookingsCount, int& outCancelledCount, std::vector<std::pair<std::string, int>>& courtUtil) const {
+void SystemEngine::getStatistics(double& outTotalRevenue, double& outBallRevenue, int& outActiveBookingsCount, int& outCancelledCount, std::vector<std::pair<std::string, int>>& courtUtil, std::vector<std::pair<std::string, int>>& ballSales) const {
     outTotalRevenue = 0;
+    outBallRevenue = 0;
     outActiveBookingsCount = 0;
     outCancelledCount = 0;
     courtUtil.clear();
+    ballSales.clear();
 
     std::map<std::string, int> courtCounts;
     for (const auto& c : courts) {
@@ -455,6 +567,22 @@ void SystemEngine::getStatistics(double& outTotalRevenue, int& outActiveBookings
 
     for (const auto& entry : courtCounts) {
         courtUtil.push_back({entry.first, entry.second});
+    }
+
+    std::map<std::string, int> ballCounts;
+    ballCounts["標準練習尼龍球 (Standard Nylon)"] = 0;
+    ballCounts["訓練級鴨毛球 (Training Feather)"] = 0;
+    ballCounts["比賽級鵝毛球 (Premium Goose Feather)"] = 0;
+
+    for (const auto& p : purchases) {
+        outBallRevenue += p.totalPrice;
+        ballCounts[p.itemName] += p.quantity;
+    }
+
+    outTotalRevenue += outBallRevenue;
+
+    for (const auto& entry : ballCounts) {
+        ballSales.push_back({entry.first, entry.second});
     }
 }std::string SystemEngine::getRelativeDateStr(int offsetDays) const {
     std::time_t t = std::time(nullptr);
@@ -580,6 +708,7 @@ void SystemEngine::seedSampleData() {
 
 void SystemEngine::resetSystem() {
     bookings.clear();
+    purchases.clear();
     for (auto& c : courts) {
         c->setUnderMaintenance(false);
     }
@@ -588,4 +717,5 @@ void SystemEngine::resetSystem() {
     saveUsers();
     saveCourts();
     saveReservations();
+    savePurchases();
 }

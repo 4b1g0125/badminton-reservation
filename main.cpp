@@ -104,10 +104,12 @@ void handleCustomerMenu(SystemEngine& engine, std::shared_ptr<User> loggedInUser
         std::cout << "2. 進行場地預約租借\n";
         std::cout << "3. 查詢我的預約紀錄\n";
         std::cout << "4. 取消場地預約\n";
-        std::cout << "5. 登出系統\n";
+        std::cout << "5. 購買羽球\n";
+        std::cout << "6. 查詢我的購買紀錄\n";
+        std::cout << "7. 登出系統\n";
         printDivider();
         
-        int choice = getIntInput("請輸入選單編號 (1-5): ");
+        int choice = getIntInput("請輸入選單編號 (1-7): ");
         
         if (choice == 1) {
             std::string date = getStringInput("請輸入欲查詢日期 (格式: YYYY-MM-DD，按 Enter 預設今日): ");
@@ -226,10 +228,80 @@ void handleCustomerMenu(SystemEngine& engine, std::shared_ptr<User> loggedInUser
             }
 
         } else if (choice == 5) {
+            printHeader("購買羽球");
+            std::cout << "1. 標準練習尼龍球 (Standard Nylon)   - NT$ 40  / 顆\n";
+            std::cout << "2. 訓練級鴨毛球 (Training Feather)      - NT$ 60  / 顆\n";
+            std::cout << "3. 比賽級鵝毛球 (Premium Goose Feather) - NT$ 80  / 顆\n";
+            printDivider();
+            
+            int itemChoice = getIntInput("請輸入欲購買的羽球品項編號 (1-3): ");
+            if (itemChoice < 1 || itemChoice > 3) {
+                std::cout << "⚠️  無效的品項編號！\n";
+                continue;
+            }
+            
+            int qty = getIntInput("請輸入欲購買的數量: ");
+            if (qty <= 0) {
+                std::cout << "⚠️  購買數量必須大於 0！\n";
+                continue;
+            }
+            
+            double unitPrice = (itemChoice == 1) ? 40.0 : ((itemChoice == 2) ? 60.0 : 80.0);
+            double total = unitPrice * qty;
+            std::cout << "💡 總金額預計為: NT$ " << static_cast<int>(total) << " 元。\n";
+            std::string confirm = getStringInput("確定要購買嗎？(Y/N): ");
+            if (confirm == "Y" || confirm == "y") {
+                double actualTotal = 0.0;
+                if (engine.makePurchase(username, itemChoice, qty, actualTotal)) {
+                    std::cout << "\n🎉  購買成功！已扣款/計入帳單。\n";
+                    std::cout << "=======================================\n";
+                    std::cout << "        羽 球 購 買 明 細 收 據\n";
+                    std::cout << "=======================================\n";
+                    std::cout << "購買會員: " << username << "\n";
+                    std::cout << "購買品項: " << ((itemChoice == 1) ? "標準練習尼龍球" : ((itemChoice == 2) ? "訓練級鴨毛球" : "比賽級鵝毛球")) << "\n";
+                    std::cout << "購買數量: " << qty << " 顆\n";
+                    std::cout << "單價金額: NT$ " << static_cast<int>(unitPrice) << " 元\n";
+                    std::cout << "總計金額: NT$ " << static_cast<int>(actualTotal) << " 元\n";
+                    std::cout << "=======================================\n";
+                } else {
+                    std::cout << "❌  購買失敗：系統內部錯誤！\n";
+                }
+            } else {
+                std::cout << "ℹ️  已取消購買。\n";
+            }
+            
+        } else if (choice == 6) {
+            auto myPurchases = engine.getPurchasesByCustomer(username);
+            if (myPurchases.empty()) {
+                std::cout << "ℹ️  您目前沒有任何購買羽球的紀錄。\n";
+                continue;
+            }
+            
+            printHeader("您的羽球購買紀錄");
+            std::cout << "📊 您目前共有 " << myPurchases.size() << " 筆購買紀錄。\n\n";
+            std::cout << std::left << std::setw(15) << "購買編號" 
+                      << " | " << std::left << std::setw(12) << "購買日期"
+                      << " | " << std::left << std::setw(28) << "品項名稱"
+                      << " | " << std::left << std::setw(6) << "數量"
+                      << " | " << std::left << std::setw(8) << "單價"
+                      << " | " << std::left << std::setw(8) << "總價" << "\n";
+            std::cout << std::string(90, '-') << "\n";
+            
+            for (const auto& p : myPurchases) {
+                std::cout << std::left << std::setw(15) << p.id
+                          << " | " << std::left << std::setw(12) << p.date
+                          << " | " << std::left << std::setw(28) << p.itemName
+                          << " | " << std::left << std::setw(6) << p.quantity
+                          << " | " << std::left << std::setw(8) << static_cast<int>(p.unitPrice)
+                          << " | " << std::left << std::setw(8) << static_cast<int>(p.totalPrice) << "\n";
+            }
+            std::cout << std::string(90, '-') << "\n";
+            
+        } else if (choice == 7) {
             std::cout << "👋  已成功登出會員系統。\n";
             break;
         } else {
-            std::cout << "⚠️  請輸入 1 至 5 之間的選項編號！\n";
+            std::cout << "⚠️  請輸入 1 至 7 之間的選項編號！\n";
         }
     }
 }
@@ -278,16 +350,20 @@ void handleAdminMenu(SystemEngine& engine) {
 
         } else if (choice == 2) {
             double totalRevenue = 0.0;
+            double ballRevenue = 0.0;
             int activeCount = 0;
             int cancelledCount = 0;
             std::vector<std::pair<std::string, int>> courtUtil;
+            std::vector<std::pair<std::string, int>> ballSales;
 
-            engine.getStatistics(totalRevenue, activeCount, cancelledCount, courtUtil);
+            engine.getStatistics(totalRevenue, ballRevenue, activeCount, cancelledCount, courtUtil, ballSales);
 
             printHeader("場地經營數據分析與統計");
             std::cout << "📈  有效預約筆數： " << activeCount << " 筆\n";
             std::cout << "❌  取消預約筆數： " << cancelledCount << " 筆\n";
-            std::cout << "💰  累計租借營收： NT$ " << static_cast<int>(totalRevenue) << " 元\n";
+            std::cout << "🏟️  場地租借營收： NT$ " << static_cast<int>(totalRevenue - ballRevenue) << " 元\n";
+            std::cout << "🏸  羽球銷售營收： NT$ " << static_cast<int>(ballRevenue) << " 元\n";
+            std::cout << "💰  累計總營業額： NT$ " << static_cast<int>(totalRevenue) << " 元\n";
             printDivider();
             
             std::cout << "🏟️  各場地預約熱度分佈 (按有效預約次數統計)：\n";
@@ -299,6 +375,13 @@ void handleAdminMenu(SystemEngine& engine) {
                 std::cout << "  [";
                 for (int i = 0; i < util.second; ++i) std::cout << "■";
                 std::cout << "]\n";
+            }
+            printDivider();
+
+            std::cout << "🏸  各品項羽球銷售統計：\n";
+            for (const auto& sale : ballSales) {
+                std::cout << "   - " << std::left << std::setw(28) << sale.first 
+                          << " : " << sale.second << " 顆\n";
             }
             printDivider();
 

@@ -151,4 +151,19 @@ struct Reservation {
     std::string createdAt;
 };
 
+// ==========================================
+// Purchase Data Structure
+// ==========================================
+
+struct Purchase {
+    std::string id;         // PUR-XXXXX-Quantity
+    std::string username;
+    std::string itemName;   // e.g. "標準練習尼龍球 (Standard Nylon)"
+    int quantity;
+    double unitPrice;
+    double totalPrice;
+    std::string date;       // YYYY-MM-DD
+    std::string createdAt;  // YYYY-MM-DD HH:MM:SS
+};
+
 #endif // MODELS_H
