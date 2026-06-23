@@ -1,0 +1,28 @@
+# Compiled Executables and Libraries
+*.exe
+*.dll
+*.so
+*.dylib
+badminton_reservation
+
+# Compiled Object Files
+*.obj
+*.o
+*.pdb
+*.ilk
+
+# IDE and Editor configs
+.vscode/
+.idea/
+*.suo
+*.user
+*.userossc
+*.sln
+*.vcxproj
+*.filters
+
+# Local runtime data / temp databases (optional)
+# We can comment this out if we want to keep tracking reservations.txt, users.txt, courts.txt
+# reservations.txt
+# users.txt
+# courts.txt

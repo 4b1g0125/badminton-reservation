@@ -194,6 +194,7 @@ void handleCustomerMenu(SystemEngine& engine, std::shared_ptr<User> loggedInUser
             }
 
             printHeader("您的場地預約紀錄");
+            std::cout << "📊 您目前共有 " << myBookings.size() << " 筆預約紀錄。\n\n";
             std::cout << std::left << std::setw(15) << "預約編號" 
                       << " | " << std::left << std::setw(12) << "預約日期"
                       << " | " << std::left << std::setw(13) << "時段"
